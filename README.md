@@ -11,7 +11,7 @@ Requires Linux 6.9+
 
 ## Why
 
-- Having an HDD for auxilary model storage on my PC, it always pained me how much time I waste reload models when benchmarking multiple models. 
+- Having an HDD for auxiliary model storage on my PC, it always pained me how much time I waste reloading models when benchmarking them. 
 - `rclone` works but is slow (~500MB/s) due to FUSE overhead. This repo approaches native SSD speed due to passthrough.
 - Maybe useful for ComfyUI users? idk
 
