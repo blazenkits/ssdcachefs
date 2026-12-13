@@ -27,7 +27,7 @@ refuses(){ local rc; timeout 5 "$BIN" --min-free 0 "$@" "$SRC" "$MNT" >"$W/err" 
 ncached(){ find "$CACHE/data" -type f | wc -l; }
 
 start() {
-    "$BIN" --cache-dir "$CACHE" --cache-max-size 150M --min-free 0 --timeout 0 "$@" \
+    "$BIN" -vv --cache-dir "$CACHE" --cache-max-size 150M --min-free 0 --timeout 0 "$@" \
         "$SRC" "$MNT" >>"$LOG" 2>&1 &
     PID=$!
     for _ in $(seq 50); do mountpoint -q "$MNT" && return 0; sleep 0.1; done

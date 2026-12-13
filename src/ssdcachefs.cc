@@ -57,6 +57,7 @@ struct Options {
     unsigned max_threads = 64;
     bool no_passthrough = false;
     bool debug = false;
+    int verbose = 0;                  // 1: misses/evictions, 2: also hits
     std::string fuse_opts;
     unsigned test_copy_delay_ms = 0;  // testing only: slow the copy down
 };
@@ -74,6 +75,10 @@ void logmsg(const char* fmt, ...) {
     va_end(ap);
     fprintf(stderr, "%s\n", buf);
 }
+
+// Log only at verbosity `level` or above (see --verbose).
+#define logv(level, ...) \
+    do { if (g_opt.verbose >= (level)) logmsg(__VA_ARGS__); } while (0)
 
 std::string human(uint64_t b) {
     char s[32];
@@ -316,7 +321,7 @@ void Cache::evict_locked(ino_t ino, const char* why) {
     unlinkat(data_fd_, name(ino).c_str(), 0);
     total_ -= it->second.size;
     lru_.erase(it->second.it);
-    logmsg("evict: ino %s (%s, %s)", name(ino).c_str(), human(it->second.size).c_str(), why);
+    logv(1, "evict: ino %s (%s, %s)", name(ino).c_str(), human(it->second.size).c_str(), why);
     map_.erase(it);
 }
 
@@ -360,7 +365,7 @@ int Cache::open(Inode& in, struct stat* src_st) {
                     // Record the use in atime so the LRU order survives restarts.
                     struct timespec ts[2] = {{0, UTIME_NOW}, {0, UTIME_OMIT}};
                     futimens(fd, ts);
-                    logmsg("hit: ino %s (%s)", name(in.ino).c_str(), human(size).c_str());
+                    logv(2, "hit: ino %s (%s)", name(in.ino).c_str(), human(size).c_str());
                     return fd;
                 }
                 evict_locked(in.ino, "unreadable");
@@ -369,12 +374,12 @@ int Cache::open(Inode& in, struct stat* src_st) {
             }
         }
         if (size > limit_) {
-            logmsg("bypass: ino %s (%s) is larger than the cache",
+            logv(1, "bypass: ino %s (%s) is larger than the cache",
                    name(in.ino).c_str(), human(size).c_str());
             return -1;
         }
         if (!make_room_locked(size)) {
-            logmsg("bypass: ino %s (%s): no room in the cache",
+            logv(1, "bypass: ino %s (%s): no room in the cache",
                    name(in.ino).c_str(), human(size).c_str());
             return -1;
         }
@@ -472,7 +477,7 @@ int Cache::fill(Inode& in, const struct stat& st) {
         unlinkat(data_fd_, nm.c_str(), 0);
         return -1;
     }
-    logmsg("miss: ino %s (%s) copied in %.1f s (%s/s)", nm.c_str(),
+    logv(1, "miss: ino %s (%s) copied in %.1f s (%s/s)", nm.c_str(),
            human(st.st_size).c_str(), dt, human(uint64_t(st.st_size / std::max(dt, 1e-6))).c_str());
     return fd;
 }
@@ -1058,6 +1063,8 @@ void usage(const char* prog) {
             "  --threads N            max worker threads (default 64)\n"
             "  --no-passthrough       never use FUSE passthrough\n"
             "  -o OPTS                FUSE mount options, e.g. allow_other\n"
+            "  -v, --verbose          log cache misses and evictions; twice (-vv)\n"
+            "                         also log every cache hit\n"
             "  -d, --debug            FUSE debug output\n",
             prog);
 }
@@ -1073,11 +1080,12 @@ bool parse_args(int argc, char** argv) {
         {"no-passthrough", no_argument, nullptr, NO_PT},
         {"test-copy-delay-ms", required_argument, nullptr, COPY_DELAY},
         {"debug", no_argument, nullptr, 'd'},
+        {"verbose", no_argument, nullptr, 'v'},
         {"help", no_argument, nullptr, 'h'},
         {nullptr, 0, nullptr, 0},
     };
     int c;
-    while ((c = getopt_long(argc, argv, "o:dfh", longopts, nullptr)) != -1) {
+    while ((c = getopt_long(argc, argv, "o:dfhv", longopts, nullptr)) != -1) {
         switch (c) {
             case CACHE_DIR: g_opt.cache_dir = optarg; break;
             case CACHE_MAX:
@@ -1095,6 +1103,7 @@ bool parse_args(int argc, char** argv) {
                 g_opt.fuse_opts += optarg;
                 break;
             case 'd': g_opt.debug = true; break;
+            case 'v': g_opt.verbose++; break;
             case 'f': break;  // always foreground
             default: return false;
         }

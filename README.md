@@ -104,6 +104,7 @@ ssdcachefs [options] <source> <mountpoint>
 | `--threads N` | max worker threads (default `64`) |
 | `--no-passthrough` | never use FUSE passthrough |
 | `-o OPTS` | extra FUSE mount options, e.g. `allow_other` |
+| `-v`, `--verbose` | log cache misses and evictions; `-vv` also logs every hit |
 | `-d`, `--debug` | FUSE debug output |
 
 - **Sizes** accept `K`, `M`, `G`, `T` (powers of 1024)
@@ -192,16 +193,18 @@ ssdcachefs [options] <source> <mountpoint>
 ## Logs
 
 - **Service:** `journalctl -u ssdcachefs -f`
-- **One line per event:**
+- **Quiet by default:** startup, warnings, errors and refused opens only
+- **More detail:** add `-v` or `-vv` to the command line (in the unit: `ExecStart=`)
 
-| Line | Meaning |
-|---|---|
-| `hit: ino …` | served from the SSD copy |
-| `miss: ino … copied in …` | copied from the source on this open |
-| `evict: ino … (reason)` | copy deleted: `lru`, `disk space`, `source changed`, `written`, … |
-| `bypass: ino …` | not cached (bigger than the cache, or no room) |
-| `refused: ino …` | open refused under passthrough (see above) |
-| `copy failed: …` | copy aborted; the file was read from the source instead |
+| Line | Logged at | Meaning |
+|---|---|---|
+| `refused: ino …` | always | open refused under passthrough (see above) |
+| `copy failed: …` | always | copy aborted; the file was read from the source instead |
+| `warning: …`, `error: …` | always | something went wrong |
+| `miss: ino … copied in …` | `-v` | copied from the source on this open |
+| `evict: ino … (reason)` | `-v` | copy deleted: `lru`, `disk space`, `source changed`, `written`, … |
+| `bypass: ino …` | `-v` | not cached (bigger than the cache, or no room) |
+| `hit: ino …` | `-vv` | served from the SSD copy (one line per open) |
 
 - **`ino`** is the source file's inode number in hex: `find <source> -inum $((16#<ino>))` gives its path
 
@@ -214,7 +217,7 @@ ssdcachefs [options] <source> <mountpoint>
 | `refusing to use it` at startup | cache dir has foreign files; use a new or empty directory |
 | `Transport endpoint is not connected` | the daemon died; `fusermount3 -uz <mountpoint>`, then start it again |
 | `Text file busy` / `Device or resource busy` on open | see *Behaviour and limitations*; close the other handles |
-| Every open is a `miss` | the source's mtimes change (e.g. a sync tool); check with `stat` |
+| Every open is a `miss` (with `-v`) | the source's mtimes change (e.g. a sync tool); check with `stat` |
 
 ## Uninstall
 
