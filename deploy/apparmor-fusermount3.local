@@ -1,0 +1,4 @@
+# Allow an ssdcachefs mount at /models (edit the path; append to
+# /etc/apparmor.d/local/fusermount3). Only used if the daemon falls back to
+# fusermount3; with CAP_SYS_ADMIN it mounts directly.
+mount fstype=fuse.ssdcachefs options=(rw,nosuid,nodev) -> /models/,

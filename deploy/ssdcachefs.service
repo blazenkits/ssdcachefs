@@ -1,0 +1,32 @@
+# Example systemd unit for ssdcachefs. Copy to /etc/systemd/system/ and edit
+# every line marked EDIT before enabling it.
+
+[Unit]
+Description=ssdcachefs SSD cache mount
+# EDIT: the filesystems that hold the source and the cache
+RequiresMountsFor=/mnt/hdd /mnt/ssd
+
+[Service]
+Type=notify
+# EDIT: the account that owns the source files
+User=CHANGEME
+# FUSE passthrough needs CAP_SYS_ADMIN. Granting it here (not with setcap)
+# survives reinstalls of the binary.
+AmbientCapabilities=CAP_SYS_ADMIN
+# Clear a stale mount left by a crash, or the restart would fail.
+# EDIT: mountpoint
+ExecStartPre=-/bin/fusermount3 -uz /models
+# EDIT: cache dir, size limit, source, mountpoint
+ExecStart=/usr/local/bin/ssdcachefs \
+  --cache-dir /mnt/ssd/ssdcachefs \
+  --cache-max-size 200G \
+  --min-free 5G \
+  -o allow_other \
+  /mnt/hdd/models /models
+# EDIT: mountpoint
+ExecStop=/bin/fusermount3 -uz /models
+Restart=on-failure
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
