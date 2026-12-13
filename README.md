@@ -5,7 +5,9 @@ A FUSE filesystem that allows you to store deep learning models (or really any f
 
 It allows high throughput via FUSE passthrough.
 
+This is very rudimentary and intended for people running local LLMs and NOT large scale compute.
 
+Requires Linux 6.9+
 
 ## Why
 
